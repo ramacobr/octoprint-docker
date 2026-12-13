@@ -17,3 +17,13 @@ RUN PIP_USER=false pip install --no-cache-dir --root-user-action=ignore --upgrad
       pip "pillow>=13" "setuptools>=78.1.1" "wheel>=0.46.2" \
       "tornado>=6.6,<6.7" "zeroconf>=0.149.16,<0.150" \
  && pip check
+# O pip embute uma cópia do pkg_resources (setuptools 70.3.0), apontada com falhas.
+# No Python 3.13 o pip usa importlib.metadata e não a carrega; ela é removida,
+# junto com a entrada dela no inventário que os scanners leem.
+RUN d=/usr/local/lib/python3.13/site-packages/pip/_vendor \
+ && if [ -d "$d/pkg_resources" ]; then \
+      rm -rf "$d/pkg_resources" \
+   && sed -i '/^setuptools==/d' "$d/vendor.txt" \
+   && python -c 'import json,sys; p=sys.argv[1]; b=json.load(open(p)); gone={c.get("bom-ref") for c in b["components"] if c["name"]=="setuptools"}; b["components"]=[c for c in b["components"] if c["name"]!="setuptools"]; b["dependencies"]=[dict(x, dependsOn=[r for r in x.get("dependsOn",[]) if r not in gone]) for x in b.get("dependencies",[]) if x.get("ref") not in gone]; json.dump(b, open(p,"w"), indent=2)' "$d/bom.cdx.json"; \
+    fi \
+ && PIP_USER=false pip list >/dev/null && PIP_USER=false pip check
