@@ -1,7 +1,11 @@
 # OctoPrint oficial (nova imagem em ghcr.io) com pacotes do Debian e do pip atualizados.
 FROM ghcr.io/octoprint/octoprint:2.0.3
+# passwd e login.defs >= 4.17.5 corrigem a CVE-2026-150246; o build falha se não vierem.
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+ && for p in passwd login.defs; do \
+      dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$p")" ge '1:4.17.5-0+deb13u1' || exit 1; \
+    done \
  && rm -rf /var/lib/apt/lists/*
 # O OctoPrint 2.0.3 declara tornado<6.6 e zeroconf==0.148, versões com falhas.
 # A declaração é ajustada para as versões corrigidas; sem isso, um plugin que
